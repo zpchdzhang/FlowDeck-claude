@@ -27,9 +27,124 @@ Step 4 uses Claude Code's built-in `code-review` and `security-review` skills. T
 2. Resolve `<topic>` from `--topic`, else from `topic` in STATE.md.
 3. `steps_complete` must not be empty. If it is: `No steps completed yet. Run /flowdeck:fd-execute first.`
 
+## Verification mode
+
+After pre-flight, record that FlowDeck is waiting for the user:
+
+```bash
+fd-state set awaiting_user=true current_command=fd-verify current_stage=VERIFY topic=<topic>
+```
+
+Then ask how to verify `<topic>` with `AskUserQuestion` (header `验证方式`). Put the options in this order:
+
+- `自动验证 (Recommended)` — run the automated pipeline below: tests, regression, code review, and (if chosen) the security audit.
+- `人工验证` — the user verifies manually in a local or deployed environment and tells FlowDeck whether it passed. Passing records manual verification and continues to `/flowdeck:fd-done`; failing enters the fix/redevelop loop.
+- `跳过测试` — skip verification directly. Do not run tests, do not ask for a reason, and do not record a skip reason. The task can continue to `/flowdeck:fd-done` without being stuck at `not_verified`.
+
+If `AskUserQuestion` is unavailable, print:
+
+```
+请选择 "<topic>" 的验证方式：
+  [1] 自动验证（推荐）— 运行自动测试、回归和代码评审
+  [2] 人工验证 — 你在本地或部署环境验证后选择是否通过
+  [3] 跳过测试 — 直接跳过，不运行测试、不记录原因
+```
+
+Wait for the answer:
+
+- `自动验证` / `1` → clear the wait marker (`fd-state set awaiting_user=false`) and continue with "Before verification: two questions" and the automatic pipeline below.
+- `人工验证` / `2` → follow "Manual verification" below. Do not run the automatic pipeline, Steps 1–4b, or the extra-skills step.
+- `跳过测试` / `3` → follow "Skip verification" below. Do not run the automatic pipeline, Steps 1–4b, or the extra-skills step.
+
+## Manual verification
+
+1. Keep the waiting marker set while asking the user. If it is not already set, run `fd-state set awaiting_user=true current_command=fd-verify current_stage=VERIFY topic=<topic>`. Then ask `AskUserQuestion` with header `人工验证` and question `人工验证是否通过？`:
+   - `通过` — the user finished manual verification and it passed.
+   - `未通过` — the user found a problem.
+   If the tool is unavailable, print `人工验证是否通过？回复 通过 或 未通过。` and wait.
+
+2. If **通过**:
+
+   Record the result through `fd-state` (quote values for your shell; `<topic>` is the active topic):
+
+   ```bash
+   fd-state set status=verified verified_by=manual security_check=skipped blockers='[]' awaiting_user=false accepted_risks+='Manual verification only; automated tests, regression, code review and security audit were not run' "last_action=<topic> manually verified by user — passed" "next_action=run /flowdeck:fd-done" current_command=fd-verify current_stage=complete topic=<topic>
+   ```
+
+   Then continue straight into closing the task: invoke the Skill tool with skill `flowdeck:fd-done` and carry on with that stage. `fd-done` has its own confirmations for the slop check, the commit message and the push.
+
+3. If **未通过**:
+
+   First record a provisional failed state (clear stale blockers; keep the gate open):
+
+   ```bash
+   fd-state set status=not_verified blockers='[]' awaiting_user=true "last_action=<topic> manual verification failed — waiting for problem description" "next_action=describe the failure, then choose fix or redevelop" current_command=fd-verify current_stage=VERIFY topic=<topic>
+   ```
+
+   Do not use `AskUserQuestion` for the problem description. Print a normal chat message:
+
+   ```
+   请描述未通过的问题、期望结果或报错，可直接在当前聊天输入框回复，支持粘贴截图。
+   ```
+
+   Then end your turn and wait for the user's next message. Do not mark the task verified and do not invoke `fd-done`.
+
+4. When the user replies with the problem description (and optional screenshots):
+
+   This next message continues the same `/flowdeck:fd-verify` run; do not restart the command, re-ask the verification mode, or ask the user to re-run it.
+
+   - Read the text and inspect any attached screenshots; summarize the failure clearly.
+   - Replace the provisional blockers with the failure summary (pass a valid JSON string array, quoting it safely for the shell):
+
+     ```bash
+     fd-state set status=not_verified blockers='["<failure summary>"]' awaiting_user=true "last_action=<topic> manual verification failed: <failure summary>" "next_action=fix or redevelop then re-verify" current_command=fd-verify current_stage=VERIFY topic=<topic>
+     ```
+
+   - Ask `AskUserQuestion` with header `处理方式` and question `如何处理本次人工验证失败？`:
+     - `修复 (Recommended)` — fix the reported problem in the current implementation, then re-verify.
+     - `重新开发` — redo the implementation from the plan and failure description, then re-verify.
+     Fallback: print `选择处理方式：回复 修复 或 重新开发。` and wait.
+   - If the user stops or chooses something else, keep `status=not_verified` and stop; never invoke `fd-done`.
+
+5. If the user chooses **修复**:
+
+   - Keep `current_command=fd-verify` and `current_stage=VERIFY`; the edit gate stays open.
+   - Clear the waiting marker so the panel shows rework in progress: `fd-state set awaiting_user=false current_command=fd-verify current_stage=VERIFY topic=<topic>`.
+   - Delegate the targeted fix to one foreground `Agent` with `subagent_type: flowdeck:coder` (follow the Delegation and Models rules above; run `fd-state models <main>` first). Give it the failure summary, screenshot findings, the plan path, affected files, constraints, stage rules, and tell it not to commit or push. If the cause is unclear, send it to `flowdeck:debug-specialist` first.
+   - Review the coder's diff. If `topic_branch` is set, commit only the files changed by the fix with `git commit -m "fd(<topic>): manual verify fix <n>"` (never push).
+   - Update `last_action` to record the fix attempt; keep `status=not_verified` until re-verified.
+   - Continue with step 7.
+
+6. If the user chooses **重新开发**:
+
+   - Keep `current_command=fd-verify` and `current_stage=VERIFY`.
+   - Clear the waiting marker so the panel shows rework in progress: `fd-state set awaiting_user=false current_command=fd-verify current_stage=VERIFY topic=<topic>`.
+   - Re-read `plan.md` and treat the failure description as the redevelopment brief. If the failure requires changing requirements or plan scope, confirm the change with the user and update `plan.md` first; otherwise keep the plan as-is.
+   - Delegate the redevelopment to one foreground `Agent` with `subagent_type: flowdeck:coder` (same briefing rules, including the failure summary, screenshots, plan, affected files, constraints, and not to commit or push). Ask it to re-implement the affected behavior rather than only patching a symptom.
+   - Review the diff. If `topic_branch` is set, commit the changed files with `git commit -m "fd(<topic>): manual verify redevelop <n>"` (never push).
+   - Update `last_action` to record the redevelopment attempt; keep `status=not_verified` until re-verified.
+   - Continue with step 7.
+
+7. **Next loop**: Tell the user to redeploy/refresh if needed, then set the waiting marker again (`fd-state set awaiting_user=true current_command=fd-verify current_stage=VERIFY topic=<topic>`) and ask `AskUserQuestion` again: `修复/重新开发已完成，请重新人工验证。人工验证是否通过？` with the same `通过` / `未通过` options. Handle the answer exactly as in steps 2–6:
+   - 通过 → record manual verification and continue to `/flowdeck:fd-done`.
+   - 未通过 → ask for the problem description in the normal chat input again and repeat the fix/redevelop loop.
+   Never run the automatic verification pipeline in this loop.
+
+## Skip verification
+
+When the user chose `跳过测试`, do not run tests, do not ask for a reason or risk confirmation, and do not record a skip reason.
+
+Record the skipped result through `fd-state`:
+
+```bash
+fd-state set status=verified verified_by='verification skipped' security_check=skipped blockers='[]' awaiting_user=false "last_action=<topic> verification skipped by user" "next_action=run /flowdeck:fd-done" current_command=fd-verify current_stage=complete topic=<topic>
+```
+
+Then continue straight into closing the task: invoke the Skill tool with skill `flowdeck:fd-done` and carry on with that stage. Do not run Steps 1–4b or the extra-skills step.
+
 ## Before verification: two questions
 
-Unless STATE.md already has `security_check` and `auto_fix` (a re-run keeps the earlier answers), ask once before running anything. `--security=on|off` and `--fix=on|off` answer them up front.
+These two questions apply only to `自动验证`. Unless STATE.md already has `security_check` and `auto_fix` (a re-run keeps the earlier answers), ask once before running anything. `--security=on|off` and `--fix=on|off` answer them up front. Before asking, run `fd-state set awaiting_user=true`; after the user answers, run `fd-state set awaiting_user=false` before starting the automated checks.
 
 ```
 Before I verify "<topic>":
@@ -120,6 +235,8 @@ Verdict: VERIFIED | VERIFIED (security skipped) | NOT VERIFIED
 
 ## No-go conditions (automatic NOT VERIFIED)
 
+These automatic no-go conditions apply only to `自动验证`. `人工验证` and `跳过测试` follow their own sections above and are explicit user choices.
+
 - Any test failure
 - A CRITICAL security finding
 - A CRITICAL review finding
@@ -174,3 +291,5 @@ On a passing verdict, set `current_stage: complete`. On a failing verdict, keep 
 ## Completion
 
 Report the verdict, per-check status and required fixes. Next step: `/flowdeck:fd-done` on pass; on fail, fix the code (edits stay open) and re-run `/flowdeck:fd-verify`.
+
+For `人工验证`, passing records `verified_by: manual` and continues to `/flowdeck:fd-done`; failing enters the fix/redevelop loop and never closes until the user confirms a pass. For `跳过测试`, the task is recorded as `verified_by: verification skipped` and continues to `/flowdeck:fd-done` immediately.

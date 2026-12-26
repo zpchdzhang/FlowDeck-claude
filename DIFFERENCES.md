@@ -5,7 +5,7 @@ Compared 2026-10-20 against upstream's `src/commands`, `src/hooks`, `src/service
 ## Same
 - Five stages (`fd-task`, `fd-review`, `fd-execute`, `fd-verify`, `fd-done`) plus `fd-checkpoint`, `fd-resume`, `fd-status`.
 - One `plan.md` with Task, Architecture, Affect and Steps sections instead of upstream's four files (0.3.1), research gate, one-question-at-a-time with question and reuse suppression, effort estimate, CEO and eng review lenses, slop check, commit and push questions.
-- State in `~/.fd-plan/<slug>/` (`STATE.md`, `checkpoint.json`), or `<project>/.fd-plan/` with the `storage` setting. Here both are rendered from `state.json` by `bin/fd-state`, and `<slug>` is the git top-level folder's name.
+- State in `~/.fd-plan/<slug>/` (`STATE.md`, `checkpoint.json`), or `<project>/.fd-plan/` with the `storage` setting. Here both are rendered from `state.json` by `bin/fd-state`, and `<slug>` is the git top-level folder's basename plus a short hash of its real path so same-named repositories or worktrees do not collide.
 - Approval gates: CONFIRM at the end of `fd-task` and `fd-review`, none after.
 
 ## Replaced with Claude Code built-ins

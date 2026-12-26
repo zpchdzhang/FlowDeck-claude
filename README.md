@@ -35,7 +35,7 @@ Installed before 0.4.1, when the marketplace was called `flowdeck-marketplace`? 
 
 Questions appear as Claude Code's native picker (recommended option first, "Other" for free text); typing `Y`, `CONFIRM` or a revision works too. Where the picker is unavailable, such as `claude -p`, the same questions are asked in plain text. Progress lives in `state.json` and the ticks in `plan.md`; FlowDeck does not use a task-list tool.
 
-Planning state lives in `~/.fd-plan/<project>/` by default (`state.json`, with `STATE.md` and `checkpoint.json` rendered from it, plus one folder per topic). `<project>` is the name of the git top-level folder, or of the session directory outside git, so a `cd` into a subfolder still finds it; `fd-state path` prints it.
+Planning state lives in `~/.fd-plan/<project>/` by default (`state.json`, with `STATE.md` and `checkpoint.json` rendered from it, plus one folder per topic). `<project>` is the git top-level folder's basename plus the first 8 hex characters of the sha256 of its real path (for example `bdessserver-878937fa`), or the session directory's basename plus that hash outside git, so a `cd` into a subfolder still finds it and two same-named repositories or worktrees never share state; `fd-state path` prints it.
 
 ## Settings
 

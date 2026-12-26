@@ -23,7 +23,7 @@ Codebase mapping runs in the read-only `flowdeck:mapper` agent, following the `f
 
 ## Step 1: Auto-init
 
-`<fd>/` is the directory `fd-state path` prints, the same one the hooks use: `~/.fd-plan/<project>/` (named after the git top-level folder), or `<project>/.fd-plan/` when the storage setting is `project`. Planning state lives in `<fd>/`.
+`<fd>/` is the directory `fd-state path` prints, the same one the hooks use: `~/.fd-plan/<project>/` (`<top-level folder>-<short path hash>`), or `<project>/.fd-plan/` when the storage setting is `project`. Planning state lives in `<fd>/`.
 
 If `<fd>/` does not exist:
 1. Create it, then write `STATE.md` immediately so an interrupted session can resume:

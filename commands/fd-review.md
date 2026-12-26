@@ -93,6 +93,8 @@ A finding is **blocking** when it would make the implementation wrong, unsafe, o
 
 ## Step 5: Confirm or revise
 
+Record that FlowDeck is waiting for the user before asking: `fd-state set awaiting_user=true current_command=fd-review topic=<topic>`.
+
 Print:
 
 ```
@@ -103,7 +105,7 @@ or describe the revisions you want.
 **Wait for the user.** Do not proceed until they respond. **Call `AskUserQuestion` now instead of printing the block above (print it only if the tool is unavailable):** header `Review`, options `Confirm (Recommended)` and `Request revisions` (the revisions arrive as "Other" text); when there are blocking findings add `Accept the risk and continue`, and never treat plain Confirm as accepting them.
 
 - **CONFIRM:** go to Step 6. Record each advisory finding the user accepted as-is.
-- **Revisions requested:** apply them to the files under `<fd>/<topic>/`, then re-run Steps 2–4 on the revised set.
+- **Revisions requested:** clear the waiting marker (`fd-state set awaiting_user=false`), apply the revisions to the files under `<fd>/<topic>/`, then re-run Steps 2–4 on the revised set.
 
 Do not move past blocking findings unless the user explicitly accepts the risk. Record that decision in `STATE.md`.
 
@@ -113,26 +115,18 @@ After CONFIRM, append the review's recurring patterns to `<fd>/lessons.md` (crea
 
 ## Step 6: Update state and checkpoint
 
-Update `<fd>/STATE.md`:
+Run:
 
-```
-last_action: Review complete — plan confirmed
-next_action: run /flowdeck:fd-execute
+```bash
+fd-state set awaiting_user=false current_command=fd-review current_stage=complete "last_action=Review complete — plan confirmed" "next_action=run /flowdeck:fd-execute"
 ```
 
-Merge into `<fd>/checkpoint.json`, keeping existing keys and setting:
-
-```json
-{
-  "current_command": "fd-review",
-  "current_stage": "complete"
-}
-```
+This renders `STATE.md`, `checkpoint.json` and `state.json` together; keep existing keys.
 
 ## Error handling
 
 - Missing plan or section: name it and `/flowdeck:fd-task` as the remedy. Do not review a partial plan.
-- User never confirms: do not change `STATE.md` and do not update the checkpoint.
+- User never confirms: keep the `awaiting_user=true` marker, do not mark the review complete and do not update the checkpoint.
 
 ## Completion
 

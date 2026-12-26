@@ -4,7 +4,7 @@ argument-hint: [--topic=<slug>] [--all]
 allowed-tools: Read, Glob, Bash(fd-state path)
 ---
 
-`<fd>/` is the directory `fd-state path` prints, the same one the hooks use: `~/.fd-plan/<project>/` (named after the git top-level folder), or `<project>/.fd-plan/` when the storage setting is `project`. Do not change any file.
+`<fd>/` is the directory `fd-state path` prints, the same one the hooks use: `~/.fd-plan/<project>/` (`<top-level folder>-<short path hash>`), or `<project>/.fd-plan/` when the storage setting is `project`. Do not change any file.
 
 Input: $ARGUMENTS
 

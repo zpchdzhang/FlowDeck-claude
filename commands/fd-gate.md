@@ -4,7 +4,7 @@ argument-hint: off | on | status
 allowed-tools: Read, Write, Bash(fd-state path)
 ---
 
-`<fd>/` is the directory `fd-state path` prints, the same one the hooks use: `~/.fd-plan/<project>/` (named after the git top-level folder), or `<project>/.fd-plan/` when the storage setting is `project`. Input: $ARGUMENTS
+`<fd>/` is the directory `fd-state path` prints, the same one the hooks use: `~/.fd-plan/<project>/` (`<top-level folder>-<short path hash>`), or `<project>/.fd-plan/` when the storage setting is `project`. Input: $ARGUMENTS
 
 The gate (blocks code edits until EXECUTE or VERIFY) and the tool guard (blocks secret reads, `node_modules` writes, `rm -rf`) both read `<fd>/gate.json`. This command is the only thing that writes it. If `<fd>` is the project's `.fd-plan/` and has no `.gitignore` yet, also write `<fd>/.gitignore` containing `*`, so the folder stays out of git.
 

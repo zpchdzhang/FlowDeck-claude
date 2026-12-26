@@ -61,7 +61,7 @@ The `fd-execute-wave` workflow (Step 4) recomputes the same grouping from the fi
 
 ## Step 2b: Topic branch
 
-`/flowdeck:fd-verify` runs Claude Code's `security-review`, which only sees work that is **committed** on a branch that differs from `origin/HEAD`. Ask once:
+`/flowdeck:fd-verify` runs Claude Code's `security-review`, which only sees work that is **committed** on a branch that differs from `origin/HEAD`. Before asking, run `fd-state set awaiting_user=true topic=<topic>`. Ask once:
 
 ```
 Create branch fd/<topic> and commit after each wave?
@@ -69,7 +69,7 @@ Commits stay local and are never pushed from here. Without this, the security ch
 [Y] yes   [N] no, work stays uncommitted
 ```
 
-**Call `AskUserQuestion` now instead of printing the block above (print it only if the tool is unavailable):** header `Branch`, options `Yes, create fd/<topic> (Recommended)` and `No, leave work uncommitted`. Wait for the answer. On Y, run `git switch -c fd/<topic>` (stop and report if the working tree has unrelated changes) and remember the branch name for `topic_branch` below. On N, set `topic_branch` to `null`.
+**Call `AskUserQuestion` now instead of printing the block above (print it only if the tool is unavailable):** header `Branch`, options `Yes, create fd/<topic> (Recommended)` and `No, leave work uncommitted`. Wait for the answer. On Y, run `git switch -c fd/<topic>` (stop and report if the working tree has unrelated changes) and remember the branch name for `topic_branch` below. On N, set `topic_branch` to `null`. After the answer, run `fd-state set awaiting_user=false` before continuing.
 
 ## Step 3: Open the gate
 
@@ -84,7 +84,7 @@ Only now, with guards passed and the guard decision logged, update `<fd>/checkpo
 }
 ```
 
-Update `STATE.md`: `status: executing`, `last_action: Execution started`.
+Update `STATE.md`: `status: executing`, `awaiting_user: false`, `last_action: Execution started`.
 
 ## Step 4: Run each step through the TDD cycle
 

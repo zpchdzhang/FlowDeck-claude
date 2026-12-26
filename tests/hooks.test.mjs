@@ -6,11 +6,12 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "nod
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { projectSlug } from "../lib/paths.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const home = mkdtempSync(join(tmpdir(), "fd-home-"));
 const project = mkdtempSync(join(tmpdir(), "fd-proj-"));
-const slug = project.split(/[\\/]/).pop();
+const slug = projectSlug(project);
 const planDir = join(home, ".fd-plan", slug);
 
 const env = { ...process.env, HOME: home, USERPROFILE: home };
@@ -83,8 +84,24 @@ test("fd-state: run from a subfolder of a git repo, writes the repo's state", ()
   spawnSync("git", ["init", "-q"], { cwd: repo });
   mkdirSync(join(repo, "src"));
   const r = spawnSync("node", [join(root, "bin", "fd-state"), "path"], { cwd: join(repo, "src"), env, encoding: "utf8" });
-  assert.equal(r.stdout.trim(), join(home, ".fd-plan", repo.split(/[\\/]/).pop()));
+  assert.equal(r.stdout.trim(), join(home, ".fd-plan", projectSlug(repo)));
   rmSync(repo, { recursive: true, force: true });
+});
+
+test("fd-state: repositories with the same top-level name get distinct state dirs", () => {
+  const base = mkdtempSync(join(tmpdir(), "fd-collision-"));
+  const one = join(base, "a", "app");
+  const two = join(base, "b", "app");
+  mkdirSync(join(one, "src"), { recursive: true });
+  mkdirSync(join(two, "src"), { recursive: true });
+  spawnSync("git", ["init", "-q"], { cwd: one });
+  spawnSync("git", ["init", "-q"], { cwd: two });
+  const a = spawnSync("node", [join(root, "bin", "fd-state"), "path"], { cwd: join(one, "src"), env, encoding: "utf8" }).stdout.trim();
+  const b = spawnSync("node", [join(root, "bin", "fd-state"), "path"], { cwd: join(two, "src"), env, encoding: "utf8" }).stdout.trim();
+  assert.match(a, /[\\/]app-[0-9a-f]{8}$/);
+  assert.match(b, /[\\/]app-[0-9a-f]{8}$/);
+  assert.notEqual(a, b);
+  rmSync(base, { recursive: true, force: true });
 });
 
 test("gate: FLOWDECK_DEV_MODE=on bypasses", () => {

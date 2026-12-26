@@ -10,8 +10,8 @@
 //   fd-state --help                              valid keys and values
 // Values parse as JSON when they can (true, 3, null, ["a"]), else stay strings. `key+=v` appends to a list.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from "node:fs";
-import { join, basename } from "node:path";
-import { planDir, projectRoot } from "../lib/paths.mjs";
+import { join } from "node:path";
+import { planDir, projectRoot, projectSlug } from "../lib/paths.mjs";
 import { option, stageSkills } from "../lib/config.mjs";
 import { modelsFor, LADDER } from "../lib/models.mjs";
 
@@ -25,11 +25,11 @@ const ENUMS = {
 const TYPES = {
   project: "string", topic: "string", last_action: "string", next_action: "string", skip_reason: "string",
   verified_by: "string", skipped_stages: "string", topic_branch: "string?",
-  plan_confirmed: "boolean", trivial: "boolean", last_wave: "int",
+  plan_confirmed: "boolean", trivial: "boolean", awaiting_user: "boolean", last_wave: "int",
   steps_complete: "int[]", blockers: "string[]", accepted_risks: "string[]",
 };
 const KEYS = [...Object.keys(ENUMS), ...Object.keys(TYPES)];
-const STATE_MD = ["status", "plan_confirmed", "topic", "topic_branch", "last_action", "next_action", "steps_complete", "security_check", "auto_fix", "verified_by", "trivial", "skipped_stages", "skip_reason", "blockers", "accepted_risks"];
+const STATE_MD = ["status", "plan_confirmed", "topic", "topic_branch", "last_action", "next_action", "steps_complete", "security_check", "auto_fix", "verified_by", "trivial", "awaiting_user", "skipped_stages", "skip_reason", "blockers", "accepted_risks"];
 const CHECKPOINT = ["project", "topic", "topic_branch", "current_command", "current_stage", "status", "saved_at", "last_wave", "trivial", "blockers"];
 
 // throws so load() can skip legacy values that no longer validate; the top-level catch reports and exits 1
@@ -62,7 +62,7 @@ function coerce(key, v) {
 const root = projectRoot();
 const dir = planDir(root, process.env.FD_SLUG || undefined);
 const inProject = dir === join(root, ".fd-plan");
-const slug = process.env.FD_SLUG || basename(root);
+const slug = process.env.FD_SLUG || projectSlug(root);
 const paths = { state: join(dir, "state.json"), md: join(dir, "STATE.md"), cp: join(dir, "checkpoint.json") };
 
 // First write in a project that predates state.json: import what STATE.md and checkpoint.json hold.

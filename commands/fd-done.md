@@ -55,11 +55,24 @@ Changed files: <N>
 ════════════════════════════════════════════════════
 ```
 
-If STATE.md has `verified_by: trivial skip`, add a line under the box: `Trivial task: fd-review and fd-verify were skipped (<skip_reason>). Tests were run once.` If `security_check` in STATE.md is `skipped`, add a line under the box: `Security audit was skipped at verification. No security review was done on these changes.`
+Add a line under the box for the verification mode recorded in STATE.md:
+
+- `verified_by: trivial skip` → `Trivial task: fd-review and fd-verify were skipped (<skip_reason>). Tests were run once.`
+- `verified_by: manual` → `Manual verification was used for this task; automated tests, regression checks, code review and security audit were not run.`
+- `verified_by: verification skipped` → `Verification was skipped at user request; no automated tests or checks were run.`
+- `security_check: skipped` → `Security audit was skipped at verification. No security review was done on these changes.`
 
 Report gaps honestly. State a dropped or deferred requirement as such. Never omit it quietly.
 
 ## Step 3: Slop check
+
+Record that FlowDeck is waiting for the user's close-out confirmations:
+
+```bash
+fd-state set awaiting_user=true topic=<topic>
+```
+
+If the user stops at any prompt before Step 8, clear it with `fd-state set awaiting_user=false` before ending (for example on Slop abort or Commit skip).
 
 Scan the diff before committing:
 
@@ -138,7 +151,7 @@ Re-read `<fd>/architecture.md` and compare it with what the task changed (from t
 
 ## Step 8: Close out state
 
-Set STATE.md: `status: complete`, `last_action: <topic> closed via /flowdeck:fd-done`, `next_action: run /flowdeck:fd-task to start the next task`.
+Set STATE.md: `status: complete`, `awaiting_user: false`, `last_action: <topic> closed via /flowdeck:fd-done`, `next_action: run /flowdeck:fd-task to start the next task`.
 
 Merge into `<fd>/checkpoint.json`:
 
