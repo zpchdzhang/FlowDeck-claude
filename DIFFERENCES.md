@@ -37,7 +37,7 @@ Compared 2026-10-20 against upstream's `src/commands`, `src/hooks`, `src/service
 ## Added in this port (closing gaps)
 - `hooks/tool-guard.mjs`: in a FlowDeck project, blocks reading `.env*` (except `.example`, `.sample`, `.template`), `*.pem`, `*.key`, `*.secret`, writing under `node_modules`, and `rm -rf`. `/flowdeck:fd-gate off` (writes `~/.fd-plan/<slug>/gate.json`) turns off both this guard and the edit gate per project; `FLOWDECK_TOOL_GUARD_ENABLED=off` and `FLOWDECK_DEV_MODE=on` still work. Upstream applies it to every project; this one only where `~/.fd-plan/<slug>/` exists.
 - `hooks/autosave.mjs` (Stop): stamps `saved_at` on an open pipeline's `checkpoint.json` and `state.json`. Stage and step data are written by the stage commands through `fd-state`, not saved automatically; upstream's idle save had the same limit.
-- `bin/fd-state`: the single writer for `state.json`, `STATE.md` and `checkpoint.json`; it rejects unknown keys and bad values.
+- `bin/fd-state`: the single writer for `state.json`, `STATE.md` and `checkpoint.json`; it rejects unknown keys and bad values. It also records `workspace_path`, `repo_root`, `repo_remote` and `repo_remote_key` as managed fields so panels can map a deleted worktree back to its project and Claude session logs.
 - `fd-status --all` and the fuller status block.
 - `fd-execute` runs the full test suite after each step and undoes a refactor that breaks it.
 - `fd-verify` asks whether to run the security audit (recorded as `security_check`, flagged again in `fd-done`) and, on NOT VERIFIED, makes up to two automatic fix-and-rerun attempts. Upstream only offered "fix and re-run" as a manual option, and always ran the security scan.

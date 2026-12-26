@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -200,6 +200,57 @@ test("fd-state: rejects unknown keys and bad values without writing", () => {
   assert.notEqual(fdState("st-b", "set", "plan_confirmed=maybe").status, 0);
   assert.notEqual(fdState("st-b", "set", "project=other").status, 0);
   assert.equal(fdState("st-b", "get").stdout.trim(), "{}");
+});
+
+test("fd-state: records workspace path, repo root and origin remote", () => {
+  const repo = mkdtempSync(join(tmpdir(), "fd-meta-"));
+  spawnSync("git", ["init", "-q"], { cwd: repo });
+  spawnSync("git", ["remote", "add", "origin", "git@code.example.com:team/app.git"], { cwd: repo });
+  const r = spawnSync("node", [join(root, "bin", "fd-state"), "set", "status=in_progress", "topic=t"], { cwd: repo, env, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const st = JSON.parse(readFileSync(join(home, ".fd-plan", projectSlug(repo), "state.json"), "utf8"));
+  assert.equal(st.workspace_path, realpathSync(repo));
+  assert.equal(st.repo_root, realpathSync(repo));
+  assert.equal(st.repo_remote, "git@code.example.com:team/app.git");
+  assert.equal(st.repo_remote_key, "code.example.com/team/app");
+  rmSync(repo, { recursive: true, force: true });
+});
+
+test("fd-state: a linked worktree stores its own path and the main repo root", () => {
+  const base = mkdtempSync(join(tmpdir(), "fd-wt-meta-"));
+  const repo = join(base, "main-repo");
+  const wt = join(base, "worktrees", "feature");
+  mkdirSync(repo, { recursive: true });
+  spawnSync("git", ["init", "-q"], { cwd: repo });
+  spawnSync("git", ["config", "user.email", "test@example.com"], { cwd: repo });
+  spawnSync("git", ["config", "user.name", "Test"], { cwd: repo });
+  writeFileSync(join(repo, "README.md"), "x\n");
+  spawnSync("git", ["add", "README.md"], { cwd: repo });
+  spawnSync("git", ["commit", "-q", "-m", "init"], { cwd: repo });
+  spawnSync("git", ["remote", "add", "origin", "ssh://git@code.example.com:22/team/app.git"], { cwd: repo });
+  mkdirSync(dirname(wt), { recursive: true });
+  const add = spawnSync("git", ["worktree", "add", "-q", "-b", "feature", wt], { cwd: repo, encoding: "utf8" });
+  assert.equal(add.status, 0, add.stderr);
+  const r = spawnSync("node", [join(root, "bin", "fd-state"), "set", "status=in_progress", "topic=t"], { cwd: wt, env, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const st = JSON.parse(readFileSync(join(home, ".fd-plan", projectSlug(wt), "state.json"), "utf8"));
+  assert.equal(st.workspace_path, realpathSync(wt));
+  assert.equal(st.repo_root, realpathSync(repo));
+  assert.equal(st.repo_remote_key, "code.example.com/team/app");
+  rmSync(base, { recursive: true, force: true });
+});
+
+test("fd-state: a repository without an origin remote records null remote fields", () => {
+  const repo = mkdtempSync(join(tmpdir(), "fd-no-remote-"));
+  spawnSync("git", ["init", "-q"], { cwd: repo });
+  const r = spawnSync("node", [join(root, "bin", "fd-state"), "set", "status=in_progress", "topic=t"], { cwd: repo, env, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const st = JSON.parse(readFileSync(join(home, ".fd-plan", projectSlug(repo), "state.json"), "utf8"));
+  assert.equal(st.workspace_path, realpathSync(repo));
+  assert.equal(st.repo_root, realpathSync(repo));
+  assert.equal(st.repo_remote, null);
+  assert.equal(st.repo_remote_key, null);
+  rmSync(repo, { recursive: true, force: true });
 });
 
 test("fd-state: first write imports an existing STATE.md and checkpoint.json", () => {
